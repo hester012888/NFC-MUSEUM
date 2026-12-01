@@ -1,0 +1,6 @@
+[
+  {"deviceId":"82305414A7FDC826","pointId":"P001","activityId":"sheep","secret":"REPLACE_WITH_DEVICE_01_RANDOM_SECRET"},
+  {"deviceId":"82305414A7FDC834","pointId":"P002","activityId":"sheep","secret":"REPLACE_WITH_DEVICE_02_RANDOM_SECRET"},
+  {"deviceId":"82305414A7FDC850","pointId":"P003","activityId":"sheep","secret":"REPLACE_WITH_DEVICE_03_RANDOM_SECRET"},
+  {"deviceId":"82305414A7FDC879","pointId":"P004","activityId":"sheep","secret":"REPLACE_WITH_DEVICE_04_RANDOM_SECRET"}
+]
