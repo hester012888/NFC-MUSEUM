@@ -1,81 +1,517 @@
-/* 独立重做：内容与到站状态分离。点亮、答题和核销以服务端为准。 */
-const $=s=>document.querySelector(s);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const state={project:window.SHEEP_CONFIG,progress:null,online:false,csrf:'',cardUID:null,view:'intro',pointId:null,quiz:null,busy:false};
-const NAV_ICONS={"location":"<svg class=\"nav-symbol\" aria-hidden=\"true\" focusable=\"false\" xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z\"/><circle cx=\"12\" cy=\"10\" r=\"2.7\"/></svg>","collection":"<svg class=\"nav-symbol\" aria-hidden=\"true\" focusable=\"false\" xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z\"/></svg>","gift":"<svg class=\"nav-symbol\" aria-hidden=\"true\" focusable=\"false\" xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"10\" width=\"18\" height=\"11\" rx=\"1\"/><path d=\"M2 7h20v4H2zM12 7v14\"/><path d=\"M12 7C4 7 5 0 9 3c2 1 3 4 3 4s1-3 3-4c4-3 5 4-3 4Z\"/></svg>"};
-const text=k=>state.project.ui?.[k]||k;
-const point=()=>state.project.points.find(p=>p.id===state.pointId);
-const record=id=>state.progress?.points?.find(p=>p.id===id);
-const arrived=id=>Boolean(record(id)?.arrived);
-const count=()=>state.progress?.badgeCount||0;
-const safeUrl=value=>typeof value==='string' && (value.startsWith('/assets/')&&!/[\\"'<>?#\u0000-\u001f]/.test(value)&&!value.split('/').includes('..')||/^https:\/\//i.test(value))?value:'';
-const IMAGE_ASSETS={"/assets/approved-ui-source.png":"/assets/optimized/approved-ui-source-display-6cd3c7ac2e2f.webp","/assets/homepage-art-source.png":"/assets/optimized/homepage-art-source-display-517286139c6f.webp","/assets/points/point-01-four-ram.png":"/assets/optimized/point-01-four-ram-display-43f62b03e706.webp","/assets/points/point-02-celadon-sheep.png":"/assets/optimized/point-02-celadon-sheep-display-bfae048347fe.webp","/assets/points/point-03-rider-ram.png":"/assets/optimized/point-03-rider-ram-display-0b6027dcb148.webp","/assets/points/point-04-sanyang-panel.png":"/assets/optimized/point-04-sanyang-panel-display-1512ef42d185.webp","/assets/points-details/point-01-four-ram (1).png":"/assets/optimized/point-01-four-ram (1)-display-e758995bed7d.webp","/assets/points-details/point-01-four-ram (2).png":"/assets/optimized/point-01-four-ram (2)-display-a0f045857fd6.webp","/assets/points-details/point-01-four-ram (3).png":"/assets/optimized/point-01-four-ram (3)-display-973244a55abe.webp","/assets/points-details/point-02-celadon-sheep (1).png":"/assets/optimized/point-02-celadon-sheep (1)-display-9d4250e43eab.webp","/assets/points-details/point-02-celadon-sheep (2).png":"/assets/optimized/point-02-celadon-sheep (2)-display-2f419e8d5a58.webp","/assets/points-details/point-02-celadon-sheep (3).png":"/assets/optimized/point-02-celadon-sheep (3)-display-95de6a0164bc.webp","/assets/points-details/point-02-celadon-sheep (4).png":"/assets/optimized/point-02-celadon-sheep (4)-display-06dc2427a32f.webp","/assets/points-details/point-03-rider-ram (1).png":"/assets/optimized/point-03-rider-ram (1)-display-ae42443896e0.webp","/assets/points-details/point-03-rider-ram (2).png":"/assets/optimized/point-03-rider-ram (2)-display-b817cf7b43ce.webp","/assets/points-details/point-03-rider-ram (3).png":"/assets/optimized/point-03-rider-ram (3)-display-1b91b5bb84eb.webp","/assets/points-details/point-04-sanyang-panel (1).png":"/assets/optimized/point-04-sanyang-panel (1)-display-a47130578962.webp","/assets/points-details/point-04-sanyang-panel (2).png":"/assets/optimized/point-04-sanyang-panel (2)-display-a7bb8d98fdc0.webp"};
-const IMAGE_THUMBNAILS={"/assets/points/point-01-four-ram.png":"/assets/optimized/point-01-four-ram-card-ba1b420c2d00.webp","/assets/points/point-02-celadon-sheep.png":"/assets/optimized/point-02-celadon-sheep-card-ba34bb9c5ce9.webp","/assets/points/point-03-rider-ram.png":"/assets/optimized/point-03-rider-ram-card-b0d6d7c2acc7.webp","/assets/points/point-04-sanyang-panel.png":"/assets/optimized/point-04-sanyang-panel-card-cb6c6bf30395.webp"};
-const localUrl=(value,thumbnail=false)=>{const original=safeUrl(value);const s=(thumbnail?IMAGE_THUMBNAILS[original]:null)||IMAGE_ASSETS[original]||original;return s.startsWith('/assets/')?'.'+s:s};
-const badgeArt=p=>p.badge.image?`<img class="badge-photo" src="${esc(localUrl(p.badge.image))}" alt="${esc(p.badge.name)}徽章">`:`<span class="badge-art badge-${p.id}" role="img" aria-label="${esc(p.badge.name)}徽章"></span>`;
-const art=p=>localUrl(p.media.cover||p.media.detail,true);
-function toast(message){$('#toast').textContent=message;$('#toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').hidden=true,3500)}
-async function api(path,data){const response=await fetch(path.startsWith('/api/')?'.'+path:path,{method:data?'POST':'GET',headers:{...(state.cardUID?{'X-Card-UID':state.cardUID}:{}),...(data?{'Content-Type':'application/json','X-CSRF-Token':state.csrf}:{})},body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(12000)});const result=await response.json();if(!response.ok)throw Error(result.message||'连接失败，请稍后重试');return result}
-function progressBar(){return `<div class="progress-row"><span>已收集 ${count()}/4</span><div class="progress-track">${state.project.points.map((p,i)=>`<i class="${i<count()?'lit':''}"></i>`).join('')}</div><button class="back" data-action="refresh">刷新</button></div>`}
-function subhead(title){return `<div class="subhead"><button class="back" data-action="overview">‹ 返回点位</button><span class="eyebrow">${esc(title)}</span></div>`}
-function go(view){document.querySelectorAll('audio,video').forEach(x=>x.pause());state.view=view;render();window.scrollTo({top:0,behavior:'instant'})}
-function dialog(content){$('#dialog-body').innerHTML=content;$('#dialog').showModal()}
-const arrivalQueue=[];
-const shownArrivals=new Set();
-function applyProgress(next){
- const previous=state.progress;
- state.progress=next;
- if(!previous)return;
- for(const p of next.points||[]){
-  if(p.arrived&&!previous.points?.find(x=>x.id===p.id)?.arrived&&!shownArrivals.has(p.id)&&!arrivalQueue.includes(p.id))arrivalQueue.push(p.id);
- }
+/* 寻羊记游客端：内容与到站状态分离，点亮/答题/核销以服务端为准 */
+const $ = selector => document.querySelector(selector);
+
+const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[ch]));
+
+const state = {
+  project: window.SHEEP_CONFIG,
+  progress: null,
+  online: false,
+  csrf: '',
+  cardUID: null,
+  view: 'intro',
+  pointId: null,
+  quiz: null,
+  busy: false
+};
+
+const text = key => state.project.ui?.[key] || key;
+const point = () => state.project.points.find(p => p.id === state.pointId);
+const record = id => state.progress?.points?.find(p => p.id === id);
+const arrived = id => Boolean(record(id)?.arrived);
+const count = () => state.progress?.badgeCount || 0;
+
+const safeUrl = value => {
+  if (typeof value !== 'string') return '';
+  const local = value.startsWith('/assets/') &&
+    !/[\\"'<>?#\u0000-\u001f]/.test(value) && !value.split('/').includes('..');
+  return local || /^https:\/\//i.test(value) ? value : '';
+};
+
+// 子路径部署时 /assets/ 需要写成相对路径 ./assets/
+const localUrl = value => {
+  const url = safeUrl(value);
+  return url.startsWith('/assets/') ? '.' + url : url;
+};
+
+const art = p => localUrl(p.media.cover || p.media.detail);
+
+const badgeArt = p => p.badge.image
+  ? `<img class="badge-photo" src="${esc(localUrl(p.badge.image))}" alt="${esc(p.badge.name)}徽章">`
+  : `<span class="badge-art badge-${p.id}" role="img" aria-label="${esc(p.badge.name)}徽章"></span>`;
+
+function toast(message) {
+  const el = $('#toast');
+  el.textContent = message;
+  el.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { el.hidden = true; }, 3500);
 }
-function showArrivalBadge(){
- if(state.busy||$('#dialog').open||!arrivalQueue.length)return;
- const id=arrivalQueue.shift();
- const p=state.project.points.find(x=>x.id===id);
- if(!p||!arrived(id))return showArrivalBadge();
- shownArrivals.add(id);
- dialog(`<div class="arrival-celebration"><p class="arrival-kicker">到站成功</p>${badgeArt(p)}<h2>${esc(p.badge.name)}徽章已点亮</h2><p>你已到达${esc(p.shortName)}，本站徽章已收入收藏。</p><button class="primary wide" data-action="arrival-badges">查看我的徽章</button><button class="quiet" data-action="dialog-cancel">继续探索</button></div>`);
+
+async function api(path, data) {
+  const headers = {};
+  if (state.cardUID) headers['X-Card-UID'] = state.cardUID;
+  if (data) {
+    headers['Content-Type'] = 'application/json';
+    headers['X-CSRF-Token'] = state.csrf;
+  }
+  const response = await fetch(path.startsWith('/api/') ? '.' + path : path, {
+    method: data ? 'POST' : 'GET',
+    headers,
+    body: data ? JSON.stringify(data) : undefined,
+    signal: AbortSignal.timeout(12000)
+  });
+  const result = await response.json();
+  if (!response.ok) throw Error(result.message || '连接失败，请稍后重试');
+  return result;
 }
-$('#dialog').addEventListener('close',showArrivalBadge);
-function redeemControl(locked){return `<div class="redeem-shell ${locked?'is-locked':''}"><span class="redeem-caption">${locked?'集齐四站后解锁':esc(text('slider'))}</span><span class="redeem-arrow" aria-hidden="true">›</span><input class="redeem" id="redeem" type="range" min="0" max="100" value="0" aria-label="${esc(text('slider'))}" ${locked?'disabled':''}></div>`}
-function header(title){return `<h1 class="page-title">${esc(title)}</h1>`}
-function render(){
- const p=state.project;
- $('#app').classList.toggle('intro-active',state.view==='intro');
- $('#nav').hidden=state.view==='intro';
- $('#nav').innerHTML=[['overview','location','tabPoints'],['badges','collection','tabBadges'],['benefit','gift','tabBenefit']].map(([v,i,k])=>`<button data-action="${v}" class="${state.view===v||v==='overview'&&['detail','quiz','complete'].includes(state.view)?'active':''}"><span class="nav-emblem" aria-hidden="true">${NAV_ICONS[i]}</span><span class="nav-label">${esc(text(k))}</span></button>`).join('');
- if(state.view==='intro'){
- $('#view').innerHTML=`<section class="intro"><div class="intro-brand"><h1>${esc(p.title)}</h1><p>—— 羊年藏品探索</p></div><div class="motto">${esc(p.homepage.motto)}</div><div class="intro-copy"><h2>${esc(p.homepage.title)}</h2><p>${esc(p.homepage.subtitle)}</p><div class="steps"><div><b>01</b>触碰打卡</div><div><b>02</b>收集徽章</div><div><b>03</b>解锁权益</div></div><button class="primary" data-action="overview">${esc(p.homepage.startLabel)} →</button><button class="quiet" data-action="rules">${esc(p.homepage.instructionsLabel)} ›</button><p class="foot">4个点位 · 藏品探索 · 徽章收集</p></div></section>`;
- const hero=localUrl(p.homepage.heroImage);if(hero)document.querySelector('.intro').style.backgroundImage=`url("${hero}")`;return;
- }
- let content='';
- if(state.view==='overview')content=`${header(text('overview'))}<p class="lead">${esc(text('overviewLead'))}</p>${progressBar()}<div class="point-grid">${p.points.map((x,i)=>`<button class="point-card ${arrived(x.id)?'is-lit':'unlit'}" data-point="${esc(x.id)}"><img decoding="async" src="${esc(art(x))}" alt="${esc(x.shortName)}"><span class="point-status">${arrived(x.id)?'已点亮 · 可展开':'未点亮 · 待解锁'}</span><div class="point-copy"><h2>${esc(x.shortName)}</h2><small>0${i+1} · ${esc(x.era)}</small></div></button>`).join('')}</div><p class="journey-note">触碰现场打卡机，点亮本站后解锁故事、视频、语音和问答。</p>`;
- if(state.view==='detail'){
- const x=point();if(!x)return go('overview');if(!arrived(x.id)){toast('请先触碰本站打卡机，点亮后解锁内容');return go('overview')}const lit=true;
- content=`${subhead(x.id.replace('P','')+'/04')}<div class="${lit?'':'unlit'}"><img class="detail-hero" src="${esc(localUrl(x.media.detail)||art(x))}" alt="${esc(x.name)}"></div><h1 class="detail-title">${esc(x.name)}</h1><p class="lead">${esc(x.era)} · <span class="pill ${lit?'lit':''}">${lit?'已到站':'待到站'}</span></p><p class="story">${esc(x.background)}</p><section class="media-section"><h3>藏品视频</h3>${x.media.video&&x.videoAuthorized?`<video controls playsinline preload="metadata" src="${esc(localUrl(x.media.video))}"></video>`:'<div class="media-empty">本站视频暂未开放</div>'}</section><section class="media-section"><h3>聆听文物故事</h3>${x.media.audio?`<audio controls preload="metadata" src="${esc(localUrl(x.media.audio))}"></audio>`:'<div class="media-empty">本站语音暂未开放</div>'}</section><section class="media-section"><h3>藏品图集</h3><div class="gallery">${[x.media.detail||x.media.cover,...(x.media.gallery||[])].filter(Boolean).map(url=>`<button data-image="${esc(localUrl(url))}" aria-label="查看藏品大图"><img loading="lazy" decoding="async" src="${esc(localUrl(url,true))}" alt="${esc(x.shortName)}"></button>`).join('')}</div></section><button class="primary wide" data-action="quiz-start" ${!lit?'disabled':''}>${esc(text('startQuiz'))}</button>${!lit?'<p class="journey-note">请携带芯片道具触碰本站打卡机，到站后解锁问答。</p>':''}`;
- }
- if(state.view==='quiz'){
- const q=state.quiz,x=point();if(!q||!x)return go('detail');if(!arrived(x.id))return go('overview');const current=q.items[q.index];
- content=`<div class="subhead"><button class="back" data-action="detail">‹ 返回点位内容</button><span>${q.index+1}/2</span></div><img class="detail-hero" src="${esc(art(x))}" alt="${esc(x.shortName)}"><h1 class="question">${esc(current.title)}</h1><p class="lead">${esc(current.hint)}</p>${current.items.map((o,i)=>`<button class="option ${q.selected===o.id?'selected':''}" data-option="${esc(o.id)}" ${q.result||state.busy?'disabled':''}><span>${String.fromCharCode(65+i)}.</span><span>${esc(o.label)}</span></button>`).join('')}${q.result?`<div class="feedback ${q.result.correct?'':'wrong'}"><strong>${q.result.correct?'答对了！':'这次没有答对'}</strong>${esc(current.explanation||current.hint)}<br>答题不影响到站徽章。</div>`:''}<div class="quiz-actions"><button class="primary wide" data-action="${q.result?'quiz-next':'quiz-submit'}" ${!q.result&&q.selected===null||state.busy?'disabled':''}>${state.busy?'正在提交…':q.result?q.index===0?'下一题':'完成探索':'提交答案'}</button><button class="quiet" data-action="detail">跳过问答</button></div>`;
- }
- if(state.view==='complete')content=`${subhead('探索记录')}<div class="used-panel"><h1>本站探索完成</h1><p>两道问答已完成，继续收藏你的藏品故事。</p></div><button class="primary wide" data-action="badges">查看我的徽章</button><button class="quiet" data-action="overview">继续探索其他点位</button>`;
- if(state.view==='badges')content=`${header(text('badges'))}<p class="lead">收集四站主题徽章，留存你的寻羊足迹。</p>${progressBar()}<div class="badges-grid">${p.points.map(x=>`<button class="badge badge-card-${x.id} ${arrived(x.id)?'is-lit':'unlit'}" data-point="${esc(x.id)}">${badgeArt(x)}<h2>${esc(x.badge.name)}</h2><small>${arrived(x.id)?'已获得':'待点亮'} · ${esc(x.shortName)}</small></button>`).join('')}</div><div class="achievement"><strong>${esc(p.routeBadge.name)}</strong><br>${count()===4?'已集齐四站徽章，全线成就已解锁。':'集齐四站徽章，解锁全线成就。'}<br><button class="quiet" data-action="benefit">查看个人权益 ›</button></div>`;
- if(state.view==='benefit'){
- const status=state.progress?.entitlement?.status||'locked';
- content=`${header(text('benefit'))}<p class="lead">${esc(p.entitlement.instructions)}</p><section class="ticket">${p.entitlement.image?`<img src="${esc(localUrl(p.entitlement.image))}" alt="${esc(p.entitlement.name)}">`:'<div class="reward-art" role="img" aria-label="原方案权益配图"></div>'}<h2>${esc(p.entitlement.name)}</h2><span class="pill">${status==='used'?esc(text('used')):status==='available'?'待核销':'待解锁'}</span><dl><dt>领取地点</dt><dd>${esc(p.entitlement.location)}</dd><dt>有效时间</dt><dd>${esc(p.entitlement.validity)}</dd><dt>领取次数</dt><dd>每人一次</dd></dl></section>${status==='used'?`<div class="used-panel"><strong>${esc(text('used'))}</strong><br>${esc(new Date(state.progress.entitlement.usedAt).toLocaleString('zh-CN'))}</div>`:status==='available'?`<p class="staff">${esc(text('staff'))}</p>${redeemControl(false)}<p class="journey-note">核销后不可重复领取</p>`:`<p class="journey-note">集齐四站徽章后解锁，当前已收集 ${count()}/4。</p>${redeemControl(true)}`}`;
- }
- $('#view').innerHTML=`<section class="page">${content}</section>`;
- document.querySelectorAll('audio,video').forEach(el=>el.addEventListener('error',()=>toast('媒体暂时无法播放，请稍后重试')));
- const slider=$('#redeem');if(slider){const arrow=slider.parentElement.querySelector('.redeem-arrow');const sync=()=>{if(arrow)arrow.style.transform=`translateX(${(slider.clientWidth-56)*Number(slider.value)/100}px)`};slider.addEventListener('input',sync);slider.addEventListener('change',()=>requestAnimationFrame(sync));}if(slider)slider.addEventListener('change',()=>{if(slider.disabled||state.progress?.entitlement?.status!=='available')return;if(Number(slider.value)>=90){slider.value=0;dialog(`<h2>${esc(text('confirmTitle'))}</h2><p>${esc(text('confirmBody'))}</p><button class="primary" data-action="redeem-confirm">${esc(text('confirmButton'))}</button><button class="quiet" data-action="dialog-cancel">${esc(text('cancelButton'))}</button>`)}else slider.value=0});
+
+/* 到站弹窗：新点亮的徽章排队显示，弹过一个就不再重复弹 */
+const pendingBadges = [];
+const shownBadges = new Set();
+
+function applyProgress(next) {
+  const prev = state.progress;
+  state.progress = next;
+  if (!prev) return;
+  for (const p of next.points || []) {
+    if (!p.arrived || shownBadges.has(p.id) || pendingBadges.includes(p.id)) continue;
+    if (prev.points?.find(x => x.id === p.id)?.arrived) continue;
+    pendingBadges.push(p.id);
+  }
 }
-function startQuiz(){if(!state.online||!arrived(state.pointId))return toast('请先完成本站打卡');try{const saved=JSON.parse(sessionStorage.getItem('sheep-rebuild-quiz:'+ (state.cardUID||'preview')));if(saved?.pointId===state.pointId&&saved.configVersion===state.project.configVersion&&saved.items?.length===2&&[0,1].includes(saved.index)&&saved.items.every(x=>point().game.steps[x.sourceIndex]?.id===x.id)){state.quiz=saved;return go('quiz')}}catch{}const items=point().game.steps.map((x,i)=>({...x,sourceIndex:i}));for(let i=items.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[items[i],items[j]]=[items[j],items[i]]}if(items.length<2)return toast('本站题库尚未准备完成');state.quiz={pointId:state.pointId,items:items.slice(0,2),index:0,selected:null,result:null};saveQuiz();go('quiz')}
-function saveQuiz(){try{sessionStorage.setItem('sheep-rebuild-quiz:'+ (state.cardUID||'preview'),JSON.stringify(state.quiz?{...state.quiz,configVersion:state.project.configVersion}:null))}catch{}}
-async function refresh(announce=false){if(!state.online)return toast('当前为离线浏览，请启动本目录预览服务查看打卡进度');try{const next=await api('/api/progress');const changed=JSON.stringify(next)!==JSON.stringify(state.progress);applyProgress(next);if(changed&&state.view!=='quiz')render();showArrivalBadge();if(announce)toast('进度已更新')}catch(e){toast(e.message)}}
-async function submit(){if(state.busy||!state.quiz||state.quiz.selected===null)return;const q=state.quiz,current=q.items[q.index];state.busy=true;render();try{const result=await api('/api/answer',{pointId:state.pointId,step:current.sourceIndex,questionId:current.id,answer:[q.selected]});q.result={correct:result.correct};if(result.progress)applyProgress(result.progress);saveQuiz()}catch(e){toast(e.message)}finally{state.busy=false;render();showArrivalBadge()}}
-async function redeem(){if(state.busy)return;state.busy=true;const btn=document.querySelector('[data-action="redeem-confirm"]');if(btn)btn.disabled=true;try{const result=await api('/api/use',{requestId:'redeem-'+crypto.randomUUID()});applyProgress(result.progress);$('#dialog').close();render();toast(text('used'))}catch(e){$('#dialog').close();await refresh();toast(e.message)}finally{state.busy=false}}
-document.addEventListener('click',event=>{const node=event.target.closest('button');if(!node)return;if(node.dataset.point){if(!arrived(node.dataset.point))return toast('本站尚未点亮，请携带芯片道具触碰本站打卡机');state.pointId=node.dataset.point;return go('detail')}if(node.dataset.image)return dialog(`<img class="full-image" src="${esc(node.dataset.image)}" alt="藏品大图">`);if(node.dataset.option){if(state.quiz.result||state.busy)return;state.quiz.selected=node.dataset.option;saveQuiz();return render()}const a=node.dataset.action;if(['overview','detail','badges','benefit'].includes(a))return go(a);if(a==='rules')dialog(`<h2>${esc(state.project.homepage.instructionsLabel)}</h2><p>${esc(text('rules'))}</p>`);if(a==='refresh')refresh(true);if(a==='quiz-start')startQuiz();if(a==='quiz-submit')submit();if(a==='quiz-next'&&state.quiz?.result){if(state.quiz.index===0){state.quiz.index=1;state.quiz.selected=null;state.quiz.result=null;saveQuiz();render();window.scrollTo(0,0)}else{state.quiz=null;saveQuiz();go('complete')}}if(a==='redeem-confirm')redeem();if(a==='arrival-badges'){$('#dialog').close();go('badges')}if(a==='dialog-cancel')$('#dialog').close()});
-$('#dialog-close').onclick=()=>$('#dialog').close();
-async function boot(){render();if(location.protocol==='file:'){$('#notice').hidden=false;$('#notice').textContent='离线浏览：可查看页面内容；实时打卡进度需通过本目录预览服务打开。';return}try{state.cardUID=globalThis.SHEEP_CARD_ID.fromSearch(location.search);const session=await api('/api/session');state.csrf=session.csrf;const [p,progress]=await Promise.all([api('/api/content'+(new URLSearchParams(location.search).get('preview')==='draft'?'?preview=draft':'')),api('/api/progress')]);state.project=p;state.progress=progress;state.online=true;render()}catch(e){$('#notice').hidden=false;$('#notice').textContent='暂时无法获取打卡进度，可继续浏览内容。';toast(e.message)}}
-boot();setInterval(()=>{if(state.online&&!document.hidden&&!state.busy)refresh()},5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.online)refresh()});
+
+function showArrivalBadge() {
+  if (state.busy || $('#dialog').open || !pendingBadges.length) return;
+  const id = pendingBadges.shift();
+  const p = state.project.points.find(x => x.id === id);
+  if (!p || !arrived(id)) return showArrivalBadge();
+  shownBadges.add(id);
+  dialog(`<div class="arrival-celebration">
+    <p class="arrival-kicker">到站成功</p>${badgeArt(p)}
+    <h2>${esc(p.badge.name)}徽章已点亮</h2>
+    <p>你已到达${esc(p.shortName)}，本站徽章已收入收藏。</p>
+    <button class="primary wide" data-action="arrival-badges">查看我的徽章</button>
+    <button class="quiet" data-action="dialog-cancel">继续探索</button>
+  </div>`);
+}
+
+$('#dialog').addEventListener('close', showArrivalBadge);
+
+function dialog(content) {
+  $('#dialog-body').innerHTML = content;
+  $('#dialog').showModal();
+}
+
+function go(view) {
+  document.querySelectorAll('audio,video').forEach(el => el.pause());
+  state.view = view;
+  render();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+const header = title => `<h1 class="page-title">${esc(title)}</h1>`;
+
+const subhead = title => `<div class="subhead">
+  <button class="back" data-action="overview">‹ 返回点位</button>
+  <span class="eyebrow">${esc(title)}</span>
+</div>`;
+
+function progressBar() {
+  const total = state.project.points.length;
+  const bars = state.project.points.map((_, i) => `<i class="${i < count() ? 'lit' : ''}"></i>`).join('');
+  return `<div class="progress-row"><span>已收集 ${count()}/${total}</span>
+    <div class="progress-track">${bars}</div>
+    <button class="back" data-action="refresh">刷新</button>
+  </div>`;
+}
+
+function redeemControl(locked) {
+  return `<div class="redeem-shell ${locked ? 'is-locked' : ''}">
+    <span class="redeem-caption">${locked ? '集齐四站后解锁' : esc(text('slider'))}</span>
+    <span class="redeem-arrow" aria-hidden="true">›</span>
+    <input class="redeem" id="redeem" type="range" min="0" max="100" value="0"
+      aria-label="${esc(text('slider'))}" ${locked ? 'disabled' : ''}>
+  </div>`;
+}
+
+/* 各页面只负责返回 HTML；需要跳转时直接调 go() 并返回 null */
+const views = {
+  intro() {
+    const p = state.project;
+    return `<section class="intro">
+      <div class="intro-brand"><h1>${esc(p.title)}</h1><p>—— 羊年藏品探索</p></div>
+      <div class="motto">${esc(p.homepage.motto)}</div>
+      <div class="intro-copy">
+        <h2>${esc(p.homepage.title)}</h2>
+        <p>${esc(p.homepage.subtitle)}</p>
+        <div class="steps"><div><b>01</b>触碰打卡</div><div><b>02</b>收集徽章</div><div><b>03</b>解锁权益</div></div>
+        <button class="primary" data-action="overview">${esc(p.homepage.startLabel)} →</button>
+        <button class="quiet" data-action="rules">${esc(p.homepage.instructionsLabel)} ›</button>
+        <p class="foot">${p.points.length}个点位 · 藏品探索 · 徽章收集</p>
+      </div>
+    </section>`;
+  },
+
+  overview() {
+    const p = state.project;
+    const cards = p.points.map((x, i) => `<button class="point-card ${arrived(x.id) ? 'is-lit' : 'unlit'}" data-point="${esc(x.id)}">
+      <img decoding="async" src="${esc(art(x))}" alt="${esc(x.shortName)}">
+      <span class="point-status">${arrived(x.id) ? '已点亮 · 可展开' : '未点亮 · 待解锁'}</span>
+      <div class="point-copy"><h2>${esc(x.shortName)}</h2><small>${String(i + 1).padStart(2, '0')} · ${esc(x.era)}</small></div>
+    </button>`).join('');
+    return `${header(text('overview'))}
+      <p class="lead">${esc(text('overviewLead'))}</p>${progressBar()}
+      <div class="point-grid">${cards}</div>
+      <p class="journey-note">触碰现场打卡机，点亮本站后解锁故事、视频、语音和问答。</p>`;
+  },
+
+  detail() {
+    const x = point();
+    if (!x) return go('overview');
+    if (!arrived(x.id)) {
+      toast('请先触碰本站打卡机，点亮后解锁内容');
+      return go('overview');
+    }
+    const video = x.media.video && x.videoAuthorized
+      ? `<video controls playsinline preload="metadata" src="${esc(localUrl(x.media.video))}"></video>`
+      : '<div class="media-empty">本站视频暂未开放</div>';
+    const audio = x.media.audio
+      ? `<audio controls preload="metadata" src="${esc(localUrl(x.media.audio))}"></audio>`
+      : '<div class="media-empty">本站语音暂未开放</div>';
+    const images = [x.media.detail || x.media.cover, ...(x.media.gallery || [])]
+      .filter(Boolean)
+      .map(url => `<button data-image="${esc(localUrl(url))}" aria-label="查看藏品大图">
+        <img loading="lazy" decoding="async" src="${esc(localUrl(url))}" alt="${esc(x.shortName)}">
+      </button>`).join('');
+    return `${subhead(x.id.replace('P', '') + '/' + String(state.project.points.length).padStart(2, '0'))}
+      <img class="detail-hero" src="${esc(localUrl(x.media.detail) || art(x))}" alt="${esc(x.name)}">
+      <h1 class="detail-title">${esc(x.name)}</h1>
+      <p class="lead">${esc(x.era)} · <span class="pill lit">已到站</span></p>
+      <p class="story">${esc(x.background)}</p>
+      <section class="media-section"><h3>藏品视频</h3>${video}</section>
+      <section class="media-section"><h3>聆听文物故事</h3>${audio}</section>
+      <section class="media-section"><h3>藏品图集</h3><div class="gallery">${images}</div></section>
+      <button class="primary wide" data-action="quiz-start">${esc(text('startQuiz'))}</button>`;
+  },
+
+  quiz() {
+    const q = state.quiz, x = point();
+    if (!q || !x) return go('detail');
+    if (!arrived(x.id)) return go('overview');
+    const current = q.items[q.index];
+    const options = current.items.map((o, i) => `<button class="option ${q.selected === o.id ? 'selected' : ''}"
+      data-option="${esc(o.id)}" ${q.result || state.busy ? 'disabled' : ''}>
+      <span>${String.fromCharCode(65 + i)}.</span><span>${esc(o.label)}</span>
+    </button>`).join('');
+    const feedback = q.result ? `<div class="feedback ${q.result.correct ? '' : 'wrong'}">
+      <strong>${q.result.correct ? '答对了！' : '这次没有答对'}</strong>
+      ${esc(current.explanation || current.hint)}<br>答题不影响到站徽章。
+    </div>` : '';
+    const action = q.result ? 'quiz-next' : 'quiz-submit';
+    const label = state.busy ? '正在提交…' : q.result ? (q.index === 0 ? '下一题' : '完成探索') : '提交答案';
+    return `<div class="subhead"><button class="back" data-action="detail">‹ 返回点位内容</button>
+        <span>${q.index + 1}/${q.items.length}</span></div>
+      <img class="detail-hero" src="${esc(art(x))}" alt="${esc(x.shortName)}">
+      <h1 class="question">${esc(current.title)}</h1>
+      <p class="lead">${esc(current.hint)}</p>
+      ${options}${feedback}
+      <div class="quiz-actions">
+        <button class="primary wide" data-action="${action}" ${!q.result && q.selected === null || state.busy ? 'disabled' : ''}>${label}</button>
+        <button class="quiet" data-action="detail">跳过问答</button>
+      </div>`;
+  },
+
+  complete() {
+    return `${subhead('探索记录')}
+      <div class="used-panel"><h1>本站探索完成</h1><p>两道问答已完成，继续收藏你的藏品故事。</p></div>
+      <button class="primary wide" data-action="badges">查看我的徽章</button>
+      <button class="quiet" data-action="overview">继续探索其他点位</button>`;
+  },
+
+  badges() {
+    const p = state.project;
+    const cards = p.points.map(x => `<button class="badge badge-card-${x.id} ${arrived(x.id) ? 'is-lit' : 'unlit'}" data-point="${esc(x.id)}">
+      ${badgeArt(x)}<h2>${esc(x.badge.name)}</h2>
+      <small>${arrived(x.id) ? '已获得' : '待点亮'} · ${esc(x.shortName)}</small>
+    </button>`).join('');
+    const all = count() === p.points.length;
+    return `${header(text('badges'))}
+      <p class="lead">收集四站主题徽章，留存你的寻羊足迹。</p>${progressBar()}
+      <div class="badges-grid">${cards}</div>
+      <div class="achievement"><strong>${esc(p.routeBadge.name)}</strong><br>
+        ${all ? '已集齐四站徽章，全线成就已解锁。' : '集齐四站徽章，解锁全线成就。'}
+        <br><button class="quiet" data-action="benefit">查看个人权益 ›</button>
+      </div>`;
+  },
+
+  benefit() {
+    const p = state.project;
+    const status = state.progress?.entitlement?.status || 'locked';
+    const statusText = status === 'used' ? esc(text('used')) : status === 'available' ? '待核销' : '待解锁';
+    const image = p.entitlement.image
+      ? `<img src="${esc(localUrl(p.entitlement.image))}" alt="${esc(p.entitlement.name)}">`
+      : '<div class="reward-art" role="img" aria-label="原方案权益配图"></div>';
+    let footer = '';
+    if (status === 'used') {
+      footer = `<div class="used-panel"><strong>${esc(text('used'))}</strong><br>
+        ${esc(new Date(state.progress.entitlement.usedAt).toLocaleString('zh-CN'))}</div>`;
+    } else if (status === 'available') {
+      footer = `<p class="staff">${esc(text('staff'))}</p>${redeemControl(false)}
+        <p class="journey-note">核销后不可重复领取</p>`;
+    } else {
+      footer = `<p class="journey-note">集齐四站徽章后解锁，当前已收集 ${count()}/${p.points.length}。</p>
+        ${redeemControl(true)}`;
+    }
+    return `${header(text('benefit'))}
+      <p class="lead">${esc(p.entitlement.instructions)}</p>
+      <section class="ticket">${image}
+        <h2>${esc(p.entitlement.name)}</h2><span class="pill">${statusText}</span>
+        <dl><dt>领取地点</dt><dd>${esc(p.entitlement.location)}</dd>
+          <dt>有效时间</dt><dd>${esc(p.entitlement.validity)}</dd>
+          <dt>领取次数</dt><dd>每人一次</dd></dl>
+      </section>${footer}`;
+  }
+};
+
+function render() {
+  const nav = $('#nav');
+  $('#app').classList.toggle('intro-active', state.view === 'intro');
+  nav.hidden = state.view === 'intro';
+  nav.innerHTML = [
+    ['overview', 'location', 'tabPoints'],
+    ['badges', 'collection', 'tabBadges'],
+    ['benefit', 'gift', 'tabBenefit']
+  ].map(([view, icon, label]) => {
+    const active = state.view === view ||
+      view === 'overview' && ['detail', 'quiz', 'complete'].includes(state.view);
+    return `<button data-action="${view}" class="${active ? 'active' : ''}">
+      <span class="nav-emblem" aria-hidden="true"><span class="nav-symbol nav-symbol-${icon}"></span></span>
+      <span class="nav-label">${esc(text(label))}</span>
+    </button>`;
+  }).join('');
+
+  const html = (views[state.view] || views.overview)();
+  if (html === null || html === undefined) return;
+  $('#view').innerHTML = state.view === 'intro'
+    ? html
+    : `<section class="page">${html}</section>`;
+  enhanceView();
+}
+
+function enhanceView() {
+  if (state.view === 'intro') {
+    const hero = localUrl(state.project.homepage.heroImage);
+    const intro = $('.intro');
+    if (hero && intro) intro.style.backgroundImage = `url("${hero}")`;
+  }
+  document.querySelectorAll('audio,video').forEach(el => {
+    el.addEventListener('error', () => toast('媒体暂时无法播放，请稍后重试'));
+  });
+
+  const slider = $('#redeem');
+  if (!slider) return;
+  const arrow = slider.parentElement.querySelector('.redeem-arrow');
+  const sync = () => {
+    if (arrow) arrow.style.transform = `translateX(${(slider.clientWidth - 56) * Number(slider.value) / 100}px)`;
+  };
+  slider.addEventListener('input', sync);
+  slider.addEventListener('change', () => {
+    sync();
+    if (slider.disabled || state.progress?.entitlement?.status !== 'available') return;
+    if (Number(slider.value) >= 90) {
+      slider.value = 0;
+      dialog(`<h2>${esc(text('confirmTitle'))}</h2>
+        <p>${esc(text('confirmBody'))}</p>
+        <button class="primary" data-action="redeem-confirm">${esc(text('confirmButton'))}</button>
+        <button class="quiet" data-action="dialog-cancel">${esc(text('cancelButton'))}</button>`);
+    } else {
+      slider.value = 0;
+    }
+  });
+}
+
+function startQuiz() {
+  if (!state.online || !arrived(state.pointId)) return toast('请先完成本站打卡');
+  const key = 'sheep-rebuild-quiz:' + (state.cardUID || 'preview');
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(key));
+    const valid = saved?.pointId === state.pointId &&
+      saved.configVersion === state.project.configVersion &&
+      saved.items?.length === 2 &&
+      [0, 1].includes(saved.index) &&
+      saved.items.every(x => point().game.steps[x.sourceIndex]?.id === x.id);
+    if (valid) {
+      state.quiz = saved;
+      return go('quiz');
+    }
+  } catch (e) {
+    // 缓存损坏时直接重新抽题
+  }
+  const items = point().game.steps.map((step, i) => ({ ...step, sourceIndex: i }));
+  if (items.length < 2) return toast('本站题库尚未准备完成');
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+  state.quiz = { pointId: state.pointId, items: items.slice(0, 2), index: 0, selected: null, result: null };
+  saveQuiz();
+  go('quiz');
+}
+
+function saveQuiz() {
+  try {
+    const key = 'sheep-rebuild-quiz:' + (state.cardUID || 'preview');
+    sessionStorage.setItem(key, JSON.stringify(state.quiz
+      ? { ...state.quiz, configVersion: state.project.configVersion }
+      : null));
+  } catch (e) {
+    // 隐私模式下 sessionStorage 可能不可用，忽略
+  }
+}
+
+async function refresh(announce = false) {
+  if (!state.online) return toast('当前为离线浏览，请启动本目录预览服务查看打卡进度');
+  try {
+    const next = await api('/api/progress');
+    const changed = JSON.stringify(next) !== JSON.stringify(state.progress);
+    applyProgress(next);
+    if (changed && state.view !== 'quiz') render();
+    showArrivalBadge();
+    if (announce) toast('进度已更新');
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+async function submit() {
+  if (state.busy || !state.quiz || state.quiz.selected === null) return;
+  const q = state.quiz, current = q.items[q.index];
+  state.busy = true;
+  render();
+  try {
+    const result = await api('/api/answer', {
+      pointId: state.pointId,
+      step: current.sourceIndex,
+      questionId: current.id,
+      answer: [q.selected]
+    });
+    q.result = { correct: result.correct };
+    if (result.progress) applyProgress(result.progress);
+    saveQuiz();
+  } catch (e) {
+    toast(e.message);
+  } finally {
+    state.busy = false;
+    render();
+    showArrivalBadge();
+  }
+}
+
+async function redeem() {
+  if (state.busy) return;
+  state.busy = true;
+  const btn = document.querySelector('[data-action="redeem-confirm"]');
+  if (btn) btn.disabled = true;
+  try {
+    const result = await api('/api/use', { requestId: 'redeem-' + crypto.randomUUID() });
+    applyProgress(result.progress);
+    $('#dialog').close();
+    render();
+    toast(text('used'));
+  } catch (e) {
+    $('#dialog').close();
+    await refresh();
+    toast(e.message);
+  } finally {
+    state.busy = false;
+  }
+}
+
+const actions = {
+  overview: () => go('overview'),
+  detail: () => go('detail'),
+  badges: () => go('badges'),
+  benefit: () => go('benefit'),
+  rules: () => dialog(`<h2>${esc(state.project.homepage.instructionsLabel)}</h2><p>${esc(text('rules'))}</p>`),
+  refresh: () => refresh(true),
+  'quiz-start': startQuiz,
+  'quiz-submit': submit,
+  'quiz-next': () => {
+    if (!state.quiz?.result) return;
+    if (state.quiz.index === 0) {
+      state.quiz.index = 1;
+      state.quiz.selected = null;
+      state.quiz.result = null;
+      saveQuiz();
+      render();
+      window.scrollTo(0, 0);
+    } else {
+      state.quiz = null;
+      saveQuiz();
+      go('complete');
+    }
+  },
+  'redeem-confirm': redeem,
+  'arrival-badges': () => { $('#dialog').close(); go('badges'); },
+  'dialog-cancel': () => $('#dialog').close()
+};
+
+document.addEventListener('click', event => {
+  const node = event.target.closest('button');
+  if (!node) return;
+  if (node.dataset.point) {
+    if (!arrived(node.dataset.point)) return toast('本站尚未点亮，请携带芯片道具触碰本站打卡机');
+    state.pointId = node.dataset.point;
+    return go('detail');
+  }
+  if (node.dataset.image) {
+    return dialog(`<img class="full-image" src="${esc(node.dataset.image)}" alt="藏品大图">`);
+  }
+  if (node.dataset.option) {
+    if (state.quiz.result || state.busy) return;
+    state.quiz.selected = node.dataset.option;
+    saveQuiz();
+    return render();
+  }
+  actions[node.dataset.action]?.();
+});
+
+$('#dialog-close').onclick = () => $('#dialog').close();
+
+async function boot() {
+  render();
+  if (location.protocol === 'file:') {
+    $('#notice').hidden = false;
+    $('#notice').textContent = '离线浏览：可查看页面内容；实时打卡进度需通过本目录预览服务打开。';
+    return;
+  }
+  try {
+    state.cardUID = window.SHEEP_CARD_ID.fromSearch(location.search);
+    const session = await api('/api/session');
+    state.csrf = session.csrf;
+    const draft = new URLSearchParams(location.search).get('preview') === 'draft';
+    const [project, progress] = await Promise.all([
+      api('/api/content' + (draft ? '?preview=draft' : '')),
+      api('/api/progress')
+    ]);
+    state.project = project;
+    state.progress = progress;
+    state.online = true;
+    render();
+  } catch (e) {
+    $('#notice').hidden = false;
+    $('#notice').textContent = '暂时无法获取打卡进度，可继续浏览内容。';
+    toast(e.message);
+  }
+}
+
+boot();
+setInterval(() => {
+  if (state.online && !document.hidden && !state.busy) refresh();
+}, 5000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && state.online) refresh();
+});
