@@ -140,9 +140,6 @@ button:focus-visible,input:focus-visible {
     letter-spacing:.12em;
     line-height:1.4
 }
-#nav .active .nav-label {
-    font-weight:600
-}
 
 /* ========== 开屏页 ========== */
 /* 固定手机画布宽度，避免开屏比例和最小高度共同撑宽页面。 */
