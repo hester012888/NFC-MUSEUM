@@ -335,7 +335,7 @@ function enhanceView() {
 
 function startQuiz() {
   if (!state.online || !arrived(state.pointId)) return toast('请先完成本站打卡');
-  const key = 'sheep-rebuild-quiz:' + (state.cardUID || 'preview');
+  const key = 'xunyang-quiz:' + (state.cardUID || 'preview');
   try {
     const saved = JSON.parse(sessionStorage.getItem(key));
     const valid = saved?.pointId === state.pointId &&
@@ -363,7 +363,7 @@ function startQuiz() {
 
 function saveQuiz() {
   try {
-    const key = 'sheep-rebuild-quiz:' + (state.cardUID || 'preview');
+    const key = 'xunyang-quiz:' + (state.cardUID || 'preview');
     sessionStorage.setItem(key, JSON.stringify(state.quiz
       ? { ...state.quiz, configVersion: state.project.configVersion }
       : null));

@@ -39,7 +39,7 @@ export async function createDelivery(options = {}) {
   const mode = 'release';
   const cookiePath = options.cookiePath ?? process.env.COOKIE_PATH ?? '/';
   if (!cookiePath.startsWith('/') || /[;\r\n\s]/.test(cookiePath)) throw new Error('COOKIE_PATH无效');
-  const sessionCookie = 'sheep_rebuild_' + mode;
+  const sessionCookie = 'xunyang_' + mode;
   const production = (options.environment ?? process.env.APP_ENV) === 'production';
   const secret = options.sessionSecret ?? process.env.SESSION_SECRET ?? (production ? '' : random(32));
   let uidSecret = options.credentialSecret ?? process.env.CREDENTIAL_SECRET ?? '';
