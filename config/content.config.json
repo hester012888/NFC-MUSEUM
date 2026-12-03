@@ -1,10 +1,7 @@
 {
-  "schemaVersion": 1,
   "configVersion": 3,
-  "status": "published",
   "id": "sheep",
   "title": "寻羊记",
-  "triggerMode": "reader",
   "homepage": {
     "title": "跟着文物，遇见千年匠心",
     "subtitle": "寻四件藏品，读四段故事，收集你的寻羊印记。",
@@ -21,13 +18,9 @@
       "era": "商代 · 青铜器",
       "background": "商代四羊青铜方尊，是现存商代最大的青铜方尊，为祭祀盛酒礼器。是青铜时代的巅峰之作。",
       "badge": {
-        "id": "point-1",
-        "name": "青铜寻踪",
-        "image": null
+        "name": "青铜寻踪"
       },
       "game": {
-        "name": "寻羊小问答",
-        "instructions": "从本站题库中随机选出两题。答完看解析，也可以跳过；不影响徽章和好礼。",
         "steps": [
           {
             "id": "P001-q1",
@@ -171,13 +164,9 @@
       "era": "西晋 · 青瓷",
       "background": "【西晋-青釉羊】，现藏于故宫博物院。\n一千七百多年前的西晋，江南越窑匠人烧造出这只青釉羊。羊身头顶留有圆孔，本是一件烛台。古人以 “羊” 通 “祥”，把吉祥的期盼凝在瓷土之上。六朝青瓷简练生动的审美，就藏在这只卧羊柔和的体态里。",
       "badge": {
-        "id": "point-2",
-        "name": "青瓷识形",
-        "image": null
+        "name": "青瓷识形"
       },
       "game": {
-        "name": "寻羊小问答",
-        "instructions": "从本站题库中随机选出两题。答完看解析，也可以跳过；不影响徽章和好礼。",
         "steps": [
           {
             "id": "P002-q1",
@@ -321,13 +310,9 @@
       "era": "清乾隆 · 掐丝珐琅",
       "background": "看上去像一件小摆设，它其实是一件笔架。\n这件清乾隆时期的作品以卧羊为形，羊背上还有一位牧人。细看卷毛纹，工匠用双掐丝勾出轮廓，再填入珐琅釉，让细节层层展开。",
       "badge": {
-        "id": "point-3",
-        "name": "珐琅巧匠",
-        "image": null
+        "name": "珐琅巧匠"
       },
       "game": {
-        "name": "寻羊小问答",
-        "instructions": "从本站题库中随机选出两题。答完看解析，也可以跳过；不影响徽章和好礼。",
         "steps": [
           {
             "id": "P003-q1",
@@ -471,13 +456,9 @@
       "era": "清中期 · 插屏",
       "background": "三羊寄托着三阳开泰的美好寓意。这件清中期插屏以紫檀木作边框，屏心采用染牙镶嵌，将人物、羊与景物组合成画。\n一块屏心，既展示材料与工艺，也承载着迎接新春的祝愿。寓意冬去春来、吉祥亨通、国运昌隆；松、石、灵芝则强化长寿、安康与祥瑞之意。",
       "badge": {
-        "id": "point-4",
-        "name": "开泰创作",
-        "image": null
+        "name": "开泰创作"
       },
       "game": {
-        "name": "寻羊小问答",
-        "instructions": "从本站题库中随机选出两题。答完看解析，也可以跳过；不影响徽章和好礼。",
         "steps": [
           {
             "id": "P004-q1",
@@ -611,17 +592,15 @@
           "/assets/optimized/point-04-sanyang-panel (2)-display-a7bb8d98fdc0.webp"
         ]
       },
-      "videoAuthorization": "AI制作\n"
+      "videoAuthorization": "AI制作"
     }
   ],
   "routeBadge": {
-    "id": "route-complete",
     "name": "寻羊收藏家"
   },
   "entitlement": {
     "name": "纪念好礼",
     "instructions": "集齐四枚徽章，把这段寻羊记忆带回家。领取时，请交由工作人员核销。",
-    "image": null,
     "location": "请咨询现场工作人员",
     "validity": "以现场活动说明为准"
   },

@@ -14,7 +14,8 @@ const state = {
   view: 'intro',
   pointId: null,
   quiz: null,
-  busy: false
+  busy: false,
+  refreshing: false
 };
 
 const text = key => state.project.ui?.[key] || key;
@@ -38,9 +39,7 @@ const localUrl = value => {
 
 const art = p => localUrl(p.media.cover || p.media.detail);
 
-const badgeArt = p => p.badge.image
-  ? `<img class="badge-photo" src="${esc(localUrl(p.badge.image))}" alt="${esc(p.badge.name)}徽章">`
-  : `<span class="badge-art badge-${p.id}" role="img" aria-label="${esc(p.badge.name)}徽章"></span>`;
+const badgeArt = p => `<span class="badge-art badge-${p.id}" role="img" aria-label="${esc(p.badge.name)}徽章"></span>`;
 
 function toast(message) {
   const el = $('#toast');
@@ -57,7 +56,7 @@ async function api(path, data) {
     headers['Content-Type'] = 'application/json';
     headers['X-CSRF-Token'] = state.csrf;
   }
-  const response = await fetch(path.startsWith('/api/') ? '.' + path : path, {
+  const response = await fetch('.' + path, {
     method: data ? 'POST' : 'GET',
     headers,
     body: data ? JSON.stringify(data) : undefined,
@@ -84,18 +83,21 @@ function applyProgress(next) {
 }
 
 function showArrivalBadge() {
-  if (state.busy || $('#dialog').open || !pendingBadges.length) return;
-  const id = pendingBadges.shift();
-  const p = state.project.points.find(x => x.id === id);
-  if (!p || !arrived(id)) return showArrivalBadge();
-  shownBadges.add(id);
-  dialog(`<div class="arrival-celebration">
-    <p class="arrival-kicker">到站成功</p>${badgeArt(p)}
-    <h2>${esc(p.badge.name)}徽章已点亮</h2>
-    <p>你已到达${esc(p.shortName)}，本站徽章已收入收藏。</p>
-    <button class="primary wide" data-action="arrival-badges">查看我的徽章</button>
-    <button class="quiet" data-action="dialog-cancel">继续探索</button>
-  </div>`);
+  if (state.busy || $('#dialog').open) return;
+  while (pendingBadges.length) {
+    const id = pendingBadges.shift();
+    const p = state.project.points.find(x => x.id === id);
+    if (!p || !arrived(id)) continue;
+    shownBadges.add(id);
+    dialog(`<div class="arrival-celebration">
+      <p class="arrival-kicker">到站成功</p>${badgeArt(p)}
+      <h2>${esc(p.badge.name)}徽章已点亮</h2>
+      <p>你已到达${esc(p.shortName)}，本站徽章已收入收藏。</p>
+      <button class="primary wide" data-action="arrival-badges">查看我的徽章</button>
+      <button class="quiet" data-action="dialog-cancel">继续探索</button>
+    </div>`);
+    return;
+  }
 }
 
 $('#dialog').addEventListener('close', showArrivalBadge);
@@ -251,9 +253,6 @@ const views = {
     const p = state.project;
     const status = state.progress?.entitlement?.status || 'locked';
     const statusText = status === 'used' ? esc(text('used')) : status === 'available' ? '待核销' : '待解锁';
-    const image = p.entitlement.image
-      ? `<img src="${esc(localUrl(p.entitlement.image))}" alt="${esc(p.entitlement.name)}">`
-      : '<div class="reward-art" role="img" aria-label="原方案权益配图"></div>';
     let footer = '';
     if (status === 'used') {
       footer = `<div class="used-panel"><strong>${esc(text('used'))}</strong><br>
@@ -267,7 +266,7 @@ const views = {
     }
     return `${header(text('benefit'))}
       <p class="lead">${esc(p.entitlement.instructions)}</p>
-      <section class="ticket">${image}
+      <section class="ticket"><div class="reward-art" role="img" aria-label="原方案权益配图"></div>
         <h2>${esc(p.entitlement.name)}</h2><span class="pill">${statusText}</span>
         <dl><dt>领取地点</dt><dd>${esc(p.entitlement.location)}</dd>
           <dt>有效时间</dt><dd>${esc(p.entitlement.validity)}</dd>
@@ -333,9 +332,11 @@ function enhanceView() {
   });
 }
 
+const quizKey = () => 'xunyang-quiz:' + (state.cardUID || 'preview');
+
 function startQuiz() {
   if (!state.online || !arrived(state.pointId)) return toast('请先完成本站打卡');
-  const key = 'xunyang-quiz:' + (state.cardUID || 'preview');
+  const key = quizKey();
   try {
     const saved = JSON.parse(sessionStorage.getItem(key));
     const valid = saved?.pointId === state.pointId &&
@@ -363,10 +364,9 @@ function startQuiz() {
 
 function saveQuiz() {
   try {
-    const key = 'xunyang-quiz:' + (state.cardUID || 'preview');
-    sessionStorage.setItem(key, JSON.stringify(state.quiz
-      ? { ...state.quiz, configVersion: state.project.configVersion }
-      : null));
+    const key = quizKey();
+    if (!state.quiz) return sessionStorage.removeItem(key);
+    sessionStorage.setItem(key, JSON.stringify({ ...state.quiz, configVersion: state.project.configVersion }));
   } catch (e) {
     // 隐私模式下 sessionStorage 可能不可用，忽略
   }
@@ -374,6 +374,8 @@ function saveQuiz() {
 
 async function refresh(announce = false) {
   if (!state.online) return toast('当前为离线浏览，请启动本目录预览服务查看打卡进度');
+  if (state.refreshing) return;
+  state.refreshing = true;
   try {
     const next = await api('/api/progress');
     const changed = JSON.stringify(next) !== JSON.stringify(state.progress);
@@ -383,6 +385,8 @@ async function refresh(announce = false) {
     if (announce) toast('进度已更新');
   } catch (e) {
     toast(e.message);
+  } finally {
+    state.refreshing = false;
   }
 }
 
@@ -485,7 +489,7 @@ async function boot() {
   render();
   if (location.protocol === 'file:') {
     $('#notice').hidden = false;
-    $('#notice').textContent = '离线浏览：可查看页面内容；实时打卡进度需通过本目录预览服务打开。';
+    $('#notice').textContent = '离线浏览：可查看页面框架；点位内容和打卡进度需通过本目录预览服务打开。';
     return;
   }
   try {

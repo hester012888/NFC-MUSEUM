@@ -555,7 +555,7 @@ button:focus-visible,input:focus-visible {
 .badge.is-lit::after {
     background:#ae7e42
 }
-.badge-art,.badge .badge-photo {
+.badge-art {
     display:block;
     width:114px;
     height:114px;
@@ -569,10 +569,6 @@ button:focus-visible,input:focus-visible {
     background-image:url('assets/optimized/approved-ui-source-display-6cd3c7ac2e2f.webp');
     background-repeat:no-repeat;
     background-size:1831.82px 1072.94px
-}
-.badge .badge-photo {
-    object-fit:contain;
-    mix-blend-mode:multiply
 }
 .badge-P001 {
     background-position:-948.71px -508.35px
@@ -628,12 +624,6 @@ button:focus-visible,input:focus-visible {
 .ticket h2 {
     font-size:25px;
     margin:12px 0
-}
-.ticket img {
-    display:block;
-    width:100%;
-    max-height:240px;
-    object-fit:contain
 }
 .ticket dl {
     display:grid;
@@ -820,16 +810,11 @@ dialog p {
     letter-spacing:.18em;
     color:var(--red)
 }
-.arrival-celebration .badge-art,.arrival-celebration .badge-photo {
+.arrival-celebration .badge-art {
     display:block;
     margin:22px auto;
     filter:none;
     opacity:1
-}
-.arrival-celebration .badge-photo {
-    width:114px;
-    height:114px;
-    object-fit:contain
 }
 .arrival-celebration h2 {
     font-size:23px;
@@ -881,7 +866,7 @@ dialog p {
             transform:none
         }
     }
-    .arrival-celebration .badge-art,.arrival-celebration .badge-photo {
+    .arrival-celebration .badge-art {
         animation:badge-arrives .45s ease-out
     }
     @keyframes badge-arrives {

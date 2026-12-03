@@ -10,7 +10,6 @@ public/stations.config.js    离线浏览用的内容快照（前端读，须与
 public/index.html            页面入口
 public/app.js                交互逻辑
 public/styles.css            样式
-public/index.html            页面入口
 public/assets/optimized/     图片（webp，配置里直接引用）
 public/assets/icons/         导航图标 SVG（location / collection / gift）
 public/card-identity.js      浏览器端 UID 解析，供 app.js 读取镜像链接参数
@@ -35,7 +34,7 @@ DEVICE_REGISTRY_JSON=[]
 ```
 
 - `PUBLIC_BASE_URL` 只填来源域名，不加子路径；`COOKIE_PATH` 单独指定子路径。
-- 三个密钥规则：会话/UID 密钥各至少 32 字符，互不相同，固定保存。`CREDENTIAL_SECRET` 更换后旧卡 UID 哈希无法查找，**不可随意更换**。
+- 密钥规则：会话/UID 密钥各至少 32 字符，互不相同，固定保存。`CREDENTIAL_SECRET` 更换后旧卡 UID 哈希无法查找，**不可随意更换**。
 - `DATA_DIR` 必须持久化，不随代码替换。数据库、本地卡号密钥都放这里。
 - 生成密钥：`node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`
 - 未设 `APP_ENV=production` 时，`SESSION_SECRET` / `CREDENTIAL_SECRET` 会自动生成或存放于 `DATA_DIR/local-credential-key`。

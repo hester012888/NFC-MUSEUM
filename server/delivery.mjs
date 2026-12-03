@@ -18,7 +18,6 @@ const equal = (a, b) => {
   return left.length === right.length && timingSafeEqual(left, right);
 };
 const error = (status, message) => Object.assign(new Error(message), { status });
-const pointIds = ['P001', 'P002', 'P003', 'P004'];
 
 async function loadContent() {
   return JSON.parse(await readFile(contentPath, 'utf8'));
@@ -57,11 +56,12 @@ export async function createDelivery(options = {}) {
   db.exec(`CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,credential_hash TEXT UNIQUE);
     CREATE TABLE IF NOT EXISTS sessions(id_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL,csrf TEXT NOT NULL,role TEXT NOT NULL,expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS arrivals(user_id TEXT NOT NULL,point_id TEXT NOT NULL,created TEXT NOT NULL,PRIMARY KEY(user_id,point_id));
-    CREATE TABLE IF NOT EXISTS answers(user_id TEXT NOT NULL,point_id TEXT NOT NULL,step INTEGER NOT NULL,PRIMARY KEY(user_id,point_id,step));
     CREATE TABLE IF NOT EXISTS benefit_uses(user_id TEXT PRIMARY KEY,request_id TEXT NOT NULL,used_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS device_events(id TEXT PRIMARY KEY,device_id TEXT NOT NULL,created TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT NOT NULL,actor TEXT NOT NULL,detail TEXT NOT NULL,created TEXT NOT NULL);`);
-  let published = options.project ?? await loadContent();
+  const published = options.project ?? await loadContent();
+  const publicPublished = publicContent(published);
+  const pointIds = new Set(published.points.map(p => p.id));
   const devices = options.devices ?? JSON.parse(process.env.DEVICE_REGISTRY_JSON ?? '[]');
   const send = (res, status, value) => {
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -69,7 +69,6 @@ export async function createDelivery(options = {}) {
   };
   const audit = (kind, actor, detail) => db.prepare('INSERT INTO audit(kind,actor,detail,created) VALUES(?,?,?,?)').run(kind, actor, JSON.stringify(detail), now());
   function issueSession(res, userId = random(16), role = 'visitor') {
-    db.prepare('INSERT OR IGNORE INTO users(id,credential_hash) VALUES(?,NULL)').run(userId);
     const token = random(), csrf = random(16);
     db.prepare('INSERT INTO sessions(id_hash,user_id,csrf,role,expires) VALUES(?,?,?,?,?)').run(hash(secret, token), userId, csrf, role, Date.now() + 30 * 86400000);
     res.setHeader('Set-Cookie', `${sessionCookie}=${token}; HttpOnly; SameSite=Lax; Path=${cookiePath}; Max-Age=2592000${production ? '; Secure' : ''}`);
@@ -134,7 +133,7 @@ export async function createDelivery(options = {}) {
           !Number.isFinite(timestamp) || Math.abs(Date.now() - timestamp) > 120000 ||
           !equal(req.headers['x-device-signature'], hash(device.secret, `${timestamp}.${raw}`))) throw error(403, '设备校验失败');
         if (device.activityId !== published.id || device.pointId !== event.pointId || event.activityId !== published.id ||
-          !pointIds.includes(event.pointId) || typeof event.uid !== 'string' ||
+          !pointIds.has(event.pointId) || typeof event.uid !== 'string' ||
           typeof event.eventId !== 'string' || event.eventId.length < 8 || event.eventId.length > 120 ||
           !Number.isFinite(Date.parse(event.occurredAt)) || Math.abs(Date.now() - Date.parse(event.occurredAt)) > 120000) throw error(400, '设备事件字段无效');
         const uid = normalizeUid(event.uid);
@@ -152,7 +151,7 @@ export async function createDelivery(options = {}) {
         const session = getSession(req, res);
         if (req.method === 'GET') {
           if (path === '/api/session') return send(res, 200, { csrf: session.csrf, mode, cardIdentified: !!req.headers['x-card-uid'] });
-          if (path === '/api/content') return send(res, 200, publicContent(published));
+          if (path === '/api/content') return send(res, 200, publicPublished);
           if (path === '/api/progress') return send(res, 200, progress(subject(req)));
           throw error(404, '接口不存在');
         }
@@ -165,7 +164,6 @@ export async function createDelivery(options = {}) {
           if (!Number.isInteger(input.step) || !question || (input.questionId && input.questionId !== question.id) || !Array.isArray(input.answer)) throw error(400, '题目无效');
           if (!db.prepare('SELECT 1 FROM arrivals WHERE user_id=? AND point_id=?').get(cardId, point.id)) throw error(403, '请先完成本站打卡');
           const correct = JSON.stringify(input.answer) === JSON.stringify(question.expected);
-          if (correct) db.prepare('INSERT OR IGNORE INTO answers(user_id,point_id,step) VALUES(?,?,?)').run(cardId, point.id, input.step);
           return send(res, 200, { correct, progress: progress(cardId) });
         }
         if (path === '/api/use') {
