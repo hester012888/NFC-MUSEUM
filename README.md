@@ -16,7 +16,6 @@ public/assets/icons/         导航图标 SVG（location / collection / gift）
 public/card-identity.js      浏览器端 UID 解析，供 app.js 读取镜像链接参数
 server/delivery.mjs          服务入口：会话、设备签名、进度、答题、核销
 server/uid.mjs               服务端 UID 规范化（与浏览器端规则一致）
-server/legacy-progress.mjs   旧打卡后台进度同步（如已停用旧后台，可连带删除）
 ```
 
 ## 环境变量
@@ -40,7 +39,6 @@ DEVICE_REGISTRY_JSON=[]
 - `DATA_DIR` 必须持久化，不随代码替换。数据库、本地卡号密钥都放这里。
 - 生成密钥：`node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`
 - 未设 `APP_ENV=production` 时，`SESSION_SECRET` / `CREDENTIAL_SECRET` 会自动生成或存放于 `DATA_DIR/local-credential-key`。
-- 远程旧后台进度同步：可选 `LEGACY_PROGRESS_URL`（必须是本机 HTTP 地址），未配置则不启用。
 
 设备登记（写入环境变量的一行，四台各用独立随机密钥）：
 

@@ -1,4 +1,3 @@
-import { readLegacyArrivals } from './legacy-progress.mjs';
 import { normalizeUid as normalizeCardUid } from './uid.mjs';
 import http from 'node:http';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
@@ -94,24 +93,6 @@ export async function createDelivery(options = {}) {
     if (write) throw error(400, '未识别到卡片，请用手机触碰卡片后打开页面');
     return null;
   }
-  async function syncLegacy(req) {
-    const endpoint = options.legacyProgressUrl ?? process.env.LEGACY_PROGRESS_URL;
-    if (!endpoint || req.headers['x-card-uid'] === undefined) return;
-    const uid = normalizeUid(req.headers['x-card-uid']);
-    let ids;
-    try { ids = await readLegacyArrivals(uid, { endpoint, map: options.legacyPointMap }) }
-    catch (e) { console.error('legacy_progress_failed', e.message); throw error(502, '旧打卡后台暂不可用，请稍后刷新'); }
-    const cardId = subject(req, true);
-    db.exec('BEGIN IMMEDIATE');
-    try {
-      for (const id of ids) {
-        if (!pointIds.includes(id)) continue;
-        const added = db.prepare('INSERT OR IGNORE INTO arrivals(user_id,point_id,created) VALUES(?,?,?)').run(cardId, id, now()).changes;
-        if (added) audit('legacy-arrival', 'legacy-progress', { pointId: id });
-      }
-      db.exec('COMMIT');
-    } catch (e) { db.exec('ROLLBACK'); throw e; }
-  }
   function progress(user) {
     const arrivedIds = new Set(db.prepare('SELECT point_id FROM arrivals WHERE user_id=?').all(user).map(x => x.point_id));
     const used = db.prepare('SELECT used_at FROM benefit_uses WHERE user_id=?').get(user);
@@ -172,14 +153,13 @@ export async function createDelivery(options = {}) {
         if (req.method === 'GET') {
           if (path === '/api/session') return send(res, 200, { csrf: session.csrf, mode, cardIdentified: !!req.headers['x-card-uid'] });
           if (path === '/api/content') return send(res, 200, publicContent(published));
-          if (path === '/api/progress') { await syncLegacy(req); return send(res, 200, progress(subject(req))); }
+          if (path === '/api/progress') return send(res, 200, progress(subject(req)));
           throw error(404, '接口不存在');
         }
         if (req.method !== 'POST') throw error(405, '请求方式无效');
         protectedWrite(req, session);
         const { value: input } = await body(req);
         if (path === '/api/answer') {
-          await syncLegacy(req);
           const cardId = subject(req, true);
           const point = published.points.find(p => p.id === input.pointId), question = point?.game.steps[input.step];
           if (!Number.isInteger(input.step) || !question || (input.questionId && input.questionId !== question.id) || !Array.isArray(input.answer)) throw error(400, '题目无效');
@@ -189,7 +169,6 @@ export async function createDelivery(options = {}) {
           return send(res, 200, { correct, progress: progress(cardId) });
         }
         if (path === '/api/use') {
-          await syncLegacy(req);
           const cardId = subject(req, true);
           if (typeof input.requestId !== 'string' || input.requestId.length < 8 || input.requestId.length > 120) throw error(400, '请求标识无效');
           if (progress(cardId).badgeCount < published.points.length) throw error(403, '集齐四站徽章后解锁权益');
