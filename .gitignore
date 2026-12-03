@@ -9,5 +9,4 @@ logs/
 !.env.example
 data/**/*.sqlite
 data/**/local-credential-key
-data/**/draft.json
 .workbuddy/

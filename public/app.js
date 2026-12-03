@@ -492,9 +492,8 @@ async function boot() {
     state.cardUID = window.SHEEP_CARD_ID.fromSearch(location.search);
     const session = await api('/api/session');
     state.csrf = session.csrf;
-    const draft = new URLSearchParams(location.search).get('preview') === 'draft';
     const [project, progress] = await Promise.all([
-      api('/api/content' + (draft ? '?preview=draft' : '')),
+      api('/api/content'),
       api('/api/progress')
     ]);
     state.project = project;

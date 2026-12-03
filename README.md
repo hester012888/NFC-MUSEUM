@@ -25,7 +25,6 @@ server/legacy-progress.mjs   旧打卡后台进度同步（如已停用旧后台
 
 ```dotenv
 APP_ENV=production
-APP_MODE=release
 HOST=127.0.0.1
 PORT=5670
 PUBLIC_BASE_URL=https://nfc-activities.chipspark.net
@@ -115,7 +114,7 @@ location ^~ /nfc-project/museum/ {
 
 ## 验收
 
-- `/api/health` → `ok:true`、`mode:release`；`/editor.html` → 404。
+- `/api/health` → `ok:true`、`mode:release`。
 - 用两组测试 UID 打开，确认互不串进度；先刷卡后打开也能读到到站记录。
 - 四台机器逐一验证 P001–P004，重复事件不重复计数、不重复弹徽章。
 - 集齐四站后核销一次，刷新/重启仍为已核销，二次核销返回 `first:false`。
