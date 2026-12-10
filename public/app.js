@@ -221,14 +221,20 @@ const views = {
       <p class="lead">${esc(current.hint)}</p>
       ${options}${feedback}
       <div class="quiz-actions">
-        <button class="primary wide" data-action="${action}" ${!q.result && q.selected === null || state.busy ? 'disabled' : ''}>${label}</button>
+        <button class="primary wide" data-action="${action}" 
+        ${!q.result && q.selected === null || state.busy ? 'disabled' : ''}>
+        ${label}
+        </button>
         <button class="quiet" data-action="detail">跳过问答</button>
       </div>`;
   },
 
   complete() {
     return `${subhead('探索记录')}
-      <div class="used-panel"><h1>本站探索完成</h1><p>两道问答已完成，继续收藏你的藏品故事。</p></div>
+      <div class="used-panel">
+      <h1>本站探索完成</h1>
+      <p>两道问答已完成，继续收藏你的藏品故事。</p>
+      </div>
       <button class="primary wide" data-action="badges">查看我的徽章</button>
       <button class="quiet" data-action="overview">继续探索其他点位</button>`;
   },
@@ -241,11 +247,14 @@ const views = {
     </button>`).join('');
     const all = count() === p.points.length;
     return `${header(text('badges'))}
-      <p class="lead">收集四站主题徽章，留存你的寻羊足迹。</p>${progressBar()}
+      <p class="lead">收集四站主题徽章，留存你的寻羊足迹。</p>
+      ${progressBar()}
       <div class="badges-grid">${cards}</div>
-      <div class="achievement"><strong>${esc(p.routeBadge.name)}</strong><br>
+      <div class="achievement">
+      <strong>${esc(p.routeBadge.name)}</strong><br>
         ${all ? '已集齐四站徽章，全线成就已解锁。' : '集齐四站徽章，解锁全线成就。'}
-        <br><button class="quiet" data-action="benefit">查看个人权益 ›</button>
+        <br>
+        <button class="quiet" data-action="benefit">查看个人权益 ›</button>
       </div>`;
   },
 
@@ -268,9 +277,14 @@ const views = {
       <p class="lead">${esc(p.entitlement.instructions)}</p>
       <section class="ticket"><div class="reward-art" role="img" aria-label="原方案权益配图"></div>
         <h2>${esc(p.entitlement.name)}</h2><span class="pill">${statusText}</span>
-        <dl><dt>领取地点</dt><dd>${esc(p.entitlement.location)}</dd>
-          <dt>有效时间</dt><dd>${esc(p.entitlement.validity)}</dd>
-          <dt>领取次数</dt><dd>每人一次</dd></dl>
+        <dl>
+          <dt>领取地点</dt>
+          <dd>${esc(p.entitlement.location)}</dd>
+          <dt>有效时间</dt>
+          <dd>${esc(p.entitlement.validity)}</dd>
+          <dt>领取次数</dt>
+          <dd>每人一次</dd>
+        </dl>
       </section>${footer}`;
   }
 };
