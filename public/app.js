@@ -2,28 +2,41 @@
 const $ = selector => document.querySelector(selector);
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-}[ch]));
+  '&': '&amp;', 
+  '<': '&lt;', 
+  '>': '&gt;', 
+  '"': '&quot;', 
+  "'": '&#39;'
+}[ch]));//html安全处理
 
+/**
+ * 全局状态对象
+ */
 const state = {
-  project: window.SHEEP_CONFIG,
-  progress: null,
-  online: false,
-  csrf: '',
-  cardUID: null,
-  view: 'intro',
-  pointId: null,
-  quiz: null,
-  busy: false,
-  refreshing: false
+  project: window.SHEEP_CONFIG,//项目配置、点位、资源等
+  progress: null,//进度
+  online: false,//是否连接后端
+  csrf: '',//防止跨站请求伪造的令牌
+  cardUID: null,//当前nfc芯片用户身份识别
+  view: 'intro',//当前页面
+  pointId: null,//当前点位
+  quiz: null,//当前问答状态
+  busy: false,//是否执行重要操作
+  refreshing: false//是否正在刷新
 };
 
-const text = key => state.project.ui?.[key] || key;
-const point = () => state.project.points.find(p => p.id === state.pointId);
-const record = id => state.progress?.points?.find(p => p.id === id);
-const arrived = id => Boolean(record(id)?.arrived);
-const count = () => state.progress?.badgeCount || 0;
+const text = key => state.project.ui?.[key] || key;//获取页面文字
+const point = () => state.project.points.find(p => p.id === state.pointId);//获取当前点位
+const record = id => state.progress?.points?.find(p => p.id === id);//获取用户点位记录
+const arrived = id => Boolean(record(id)?.arrived);//判断是否到站
+const count = () => state.progress?.badgeCount || 0;//获取徽章数量
 
+/**
+ * URL安全处理
+ * @param {*} value 
+ * @returns 
+ * 
+ */
 const safeUrl = value => {
   if (typeof value !== 'string') return '';
   const local = value.startsWith('/assets/') &&
@@ -37,10 +50,17 @@ const localUrl = value => {
   return url.startsWith('/assets/') ? '.' + url : url;
 };
 
-const art = p => localUrl(p.media.cover || p.media.detail);
 
-const badgeArt = p => `<span class="badge-art badge-${p.id}" role="img" aria-label="${esc(p.badge.name)}徽章"></span>`;
+const art = p => localUrl(p.media.cover || p.media.detail);//获取点位封面
 
+const badgeArt = p => `<span class="badge-art badge-${p.id}" 
+role="img" 
+aria-label="${esc(p.badge.name)}徽章"></span>`;
+
+/**
+ * toast信息
+ * @param {*} message 
+ */
 function toast(message) {
   const el = $('#toast');
   el.textContent = message;
@@ -49,21 +69,31 @@ function toast(message) {
   toast.timer = setTimeout(() => { el.hidden = true; }, 3500);
 }
 
+/**
+ * api请求
+ * @param {*} path Url路径
+ * @param {*} data 数据
+ * @returns 
+ */
 async function api(path, data) {
   const headers = {};
-  if (state.cardUID) headers['X-Card-UID'] = state.cardUID;
+  if (state.cardUID) {//当UID有值时
+    ['X-Card-UID'] = state.cardUID;//添加请求头
+  }
   if (data) {
     headers['Content-Type'] = 'application/json';
     headers['X-CSRF-Token'] = state.csrf;
   }
   const response = await fetch('.' + path, {
-    method: data ? 'POST' : 'GET',
-    headers,
-    body: data ? JSON.stringify(data) : undefined,
-    signal: AbortSignal.timeout(12000)
+    method: data ? 'POST' : 'GET',//确认请求方式
+    headers,//请求头
+    body: data ? JSON.stringify(data) : undefined,//请求正文
+    signal: AbortSignal.timeout(12000)//请求超时
   });
   const result = await response.json();
-  if (!response.ok) throw Error(result.message || '连接失败，请稍后重试');
+  if (!response.ok) {//请求失败处理
+    throw Error(result.message || '连接失败，请稍后重试');
+  }
   return result;
 }
 
@@ -71,17 +101,26 @@ async function api(path, data) {
 const pendingBadges = [];
 const shownBadges = new Set();
 
+/**
+ * 更新用户进度
+ * @param {*} next 
+ * @returns 
+ */
 function applyProgress(next) {
-  const prev = state.progress;
-  state.progress = next;
-  if (!prev) return;
-  for (const p of next.points || []) {
-    if (!p.arrived || shownBadges.has(p.id) || pendingBadges.includes(p.id)) continue;
-    if (prev.points?.find(x => x.id === p.id)?.arrived) continue;
-    pendingBadges.push(p.id);
+  const prev = state.progress;//保存旧进度
+  state.progress = next;//更新当前进度
+  if (!prev) return;//首次加载时直接返回
+  for (const p of next.points || []) {//遍历新进度的所有点位记录
+    if (!p.arrived || shownBadges.has(p.id) || pendingBadges.includes(p.id)) continue;//过滤不需要弹窗的徽章（如果没到站/已经弹窗过/是否指定元素）
+    if (prev.points?.find(x => x.id === p.id)?.arrived) continue;//过滤旧进度已经到站
+    pendingBadges.push(p.id);//加入弹窗队列
   }
 }
 
+/**
+ * 
+ * @returns 
+ */
 function showArrivalBadge() {
   if (state.busy || $('#dialog').open) return;
   while (pendingBadges.length) {

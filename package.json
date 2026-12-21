@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node server/delivery.mjs"
+    "start": "node  --env-file=.env server/delivery.mjs"
   },
   "engines": {
     "node": ">=24"

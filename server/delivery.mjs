@@ -44,14 +44,13 @@ function publicContent(project) {
 
 /**
  * 创建寻羊记后端服务
- * @param {*} options 
  * @returns 
  * 准备服务器、数据库、接口和业务功能
  */
-export async function createDelivery(options = {}) {
+export async function createDelivery() {
   //初始化数据
   const mode = 'release';
-  const cookiePath = options.cookiePath ?? process.env.COOKIE_PATH ?? '/';
+  const cookiePath = process.env.COOKIE_PATH ?? '/';
   //Cookie Path 格式检查
   if (!cookiePath.startsWith('/') || /[;\r\n\s]/.test(cookiePath)) {
     throw new Error('COOKIE_PATH无效');
@@ -59,25 +58,24 @@ export async function createDelivery(options = {}) {
   //设置Session名称和运行环境
   const sessionCookie = 'xunyang_' + mode;
   //判断是否为正式生产环境
-  const production = (options.environment ?? process.env.APP_ENV) === 'production';
+  const production = (process.env.APP_ENV) === 'production';
   //设置Session会话密钥
-  const secret = options.sessionSecret ?? process.env.SESSION_SECRET ?? (production ? '' : random(32));//如果是正式生产环境，暂时使用空
+  const secret = process.env.SESSION_SECRET ?? (production ? '' : random(32));//如果是正式生产环境，暂时使用空
   //设置UID密钥
-  let uidSecret = options.credentialSecret ?? process.env.CREDENTIAL_SECRET ?? '';
+  let uidSecret = process.env.CREDENTIAL_SECRET ?? '';
   //正式环境下密钥检查
   if (production && (secret.length < 32 || uidSecret.length < 32)) {
     throw new Error('正式环境需要长度至少 32 字符的会话和 UID 密钥');
   }
-  if (production && !/^https:\/\//.test(options.publicBaseUrl ?? process.env.PUBLIC_BASE_URL ?? '')) {
+  if (production && !/^https:\/\//.test(process.env.PUBLIC_BASE_URL ?? '')) {
     throw new Error('正式环境需要 HTTPS PUBLIC_BASE_URL');
   }
   //端口
-  const port = Number(options.port ?? process.env.PORT ?? 5670);
+  const port = Number(process.env.PORT ?? 5670);
   //监听地址
-  const host = options.host ?? process.env.HOST ?? '127.0.0.1';
+  const host = process.env.HOST ?? '127.0.0.1';
   //设置创建数据存放目录
-  const dataDir = options.dataDir
-    ?? process.env.DATA_DIR
+  const dataDir = process.env.DATA_DIR
     ?? resolve(root, 'data', 'production');
   await mkdir(dataDir, { recursive: true });
 
@@ -100,7 +98,7 @@ export async function createDelivery(options = {}) {
   }
 
   //SQLite数据库连接
-  const db = new DatabaseSync(options.database ?? resolve(dataDir, 'experience.sqlite'));
+  const db = new DatabaseSync(resolve(dataDir, 'experience.sqlite'));
   db.exec(`CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,credential_hash TEXT UNIQUE);
     CREATE TABLE IF NOT EXISTS sessions(id_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL,csrf TEXT NOT NULL,role TEXT NOT NULL,expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS arrivals(user_id TEXT NOT NULL,point_id TEXT NOT NULL,created TEXT NOT NULL,PRIMARY KEY(user_id,point_id));
@@ -109,13 +107,13 @@ export async function createDelivery(options = {}) {
     CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT NOT NULL,actor TEXT NOT NULL,detail TEXT NOT NULL,created TEXT NOT NULL);`);
 
   //读取config/content.config.json数据
-  const published = options.project ?? await loadContent();
+  const published = await loadContent();
   //读取公开的配置信息 隐藏正确答案，同时处理视频授权字段。
   const publicPublished = publicContent(published);
   //点位集合
   const pointIds = new Set(published.points.map(p => p.id));
   //加载打卡设备
-  const devices = options.devices ?? JSON.parse(process.env.DEVICE_REGISTRY_JSON ?? '[]');
+  const devices = JSON.parse(process.env.DEVICE_REGISTRY_JSON ?? '[]');
   //设置JSON响应方法
   const send = (res, status, value) => {
     res.writeHead(status, {
@@ -277,7 +275,7 @@ export async function createDelivery(options = {}) {
     const origin = req.headers.origin;
     if (origin &&
       origin !== `http://${host}:${server.address().port}` &&
-      origin !== (options.publicBaseUrl ?? process.env.PUBLIC_BASE_URL) &&
+      origin !== (process.env.PUBLIC_BASE_URL) &&
       origin !== process.env.PUBLIC_SECONDARY_ORIGIN)
       throw error(403, '请求来源无效');
   };
@@ -293,10 +291,10 @@ export async function createDelivery(options = {}) {
       const path = url.pathname;
       //服务器健康检查接口
       if (path === '/api/health' && req.method === 'GET') {
-        return send(res, 200, { 
-          ok: true, 
-          mode, 
-          contentVersion: published.configVersion 
+        return send(res, 200, {
+          ok: true,
+          mode,
+          contentVersion: published.configVersion
         });
       }
       //NFC设备事件接口
@@ -324,51 +322,100 @@ export async function createDelivery(options = {}) {
               .changes > 0;
           audit('device-arrival',
             device.deviceId,
-            { eventId: event.eventId, pointId: event.pointId, firstEvent, firstArrival }
+            {
+              eventId: event.eventId,
+              pointId: event.pointId,
+              firstEvent, firstArrival
+            }
           );
           db.exec('COMMIT');
           return send(res, 200, { duplicate: !firstEvent, firstArrival });
-        } catch (e) { db.exec('ROLLBACK'); throw e; }
+        } catch (e) {
+          db.exec('ROLLBACK');
+          throw e;
+        }
       }
+      //API请求
       if (path.startsWith('/api/')) {
         const session = getSession(req, res);
+        //GET请求
         if (req.method === 'GET') {
-          if (path === '/api/session') return send(res, 200, { csrf: session.csrf, mode, cardIdentified: !!req.headers['x-card-uid'] });
-          if (path === '/api/content') return send(res, 200, publicPublished);
-          if (path === '/api/progress') return send(res, 200, progress(subject(req)));
+          //获取当前浏览器Session
+          if (path === '/api/session') {
+            return send(res, 200, {
+              csrf: session.csrf,
+              mode,
+              cardIdentified: !!req.headers['x-card-uid']
+            });
+          }
+          //获取活动配置
+          if (path === '/api/content') {
+            return send(res, 200, publicPublished);
+          }
+          //获取
+          if (path === '/api/progress') {
+            return send(res, 200, progress(subject(req)));
+          }
           throw error(404, '接口不存在');
         }
-        if (req.method !== 'POST') throw error(405, '请求方式无效');
+        //异常请求拦截
+        if (req.method !== 'POST') {
+          throw error(405, '请求方式无效');
+        }
         protectedWrite(req, session);
-        const { value: input } = await body(req);
+        const { value: input } = await body(req);//读取并解析请求正文
+        //答题接口
         if (path === '/api/answer') {
+          //获取游客身份 识别卡片信息
           const cardId = subject(req, true);
           const point = published.points.find(p => p.id === input.pointId), question = point?.game.steps[input.step];
-          if (!Number.isInteger(input.step) || !question || (input.questionId && input.questionId !== question.id) || !Array.isArray(input.answer)) throw error(400, '题目无效');
-          if (!db.prepare('SELECT 1 FROM arrivals WHERE user_id=? AND point_id=?').get(cardId, point.id)) throw error(403, '请先完成本站打卡');
+          if (!Number.isInteger(input.step) || !question || (input.questionId && input.questionId !== question.id) || !Array.isArray(input.answer)) {
+            throw error(400, '题目无效');
+          }
+          if (!db.prepare('SELECT 1 FROM arrivals WHERE user_id=? AND point_id=?').get(cardId, point.id)) {
+            throw error(403, '请先完成本站打卡');
+          }
           const correct = JSON.stringify(input.answer) === JSON.stringify(question.expected);
           return send(res, 200, { correct, progress: progress(cardId) });
         }
+        //权益兑换接口
         if (path === '/api/use') {
           const cardId = subject(req, true);
-          if (typeof input.requestId !== 'string' || input.requestId.length < 8 || input.requestId.length > 120) throw error(400, '请求标识无效');
-          if (progress(cardId).badgeCount < published.points.length) throw error(403, '集齐四站徽章后解锁权益');
+          //权益兑换接口开放条件设置
+          if (typeof input.requestId !== 'string' || input.requestId.length < 8 || input.requestId.length > 120) {
+            throw error(400, '请求标识无效');
+          }
+          if (progress(cardId).badgeCount < published.points.length) {
+            throw error(403, '集齐四站徽章后解锁权益');
+          }
           db.exec('BEGIN IMMEDIATE');
           try {
+            //写入权益使用记录
             const first = db.prepare('INSERT OR IGNORE INTO benefit_uses(user_id,request_id,used_at) VALUES(?,?,?)')
               .run(cardId, input.requestId, now())
               .changes > 0;
-            if (first) audit('benefit-use', cardId, { requestId: input.requestId });
+            if (first) {
+              audit('benefit-use', cardId, { requestId: input.requestId });
+            }
             db.exec('COMMIT');
             return send(res, 200, { first, progress: progress(cardId) });
-          } catch (e) { db.exec('ROLLBACK'); throw e; }
+          } catch (e) {
+            db.exec('ROLLBACK'); {
+              throw e;
+            }
+          }
         }
         throw error(404, '接口不存在');
       }
-      if (!['GET', 'HEAD'].includes(req.method)) throw error(405, '请求方式无效');
+      //静态文件处理
+      if (!['GET', 'HEAD'].includes(req.method)) {
+        throw error(405, '请求方式无效');
+      }
       const relative = decodeURIComponent(path === '/' ? '/index.html' : path);
       const file = resolve(publicRoot, '.' + relative);
-      if (!file.startsWith(publicRoot + sep) || /\\|\.\./.test(relative)) throw error(404, '页面不存在');
+      if (!file.startsWith(publicRoot + sep) || /\\|\.\./.test(relative)) {
+        throw error(404, '页面不存在');
+      }
       const bytes = await readFile(file);
       const mime = {
         '.html': 'text/html; charset=utf-8',
@@ -389,18 +436,19 @@ export async function createDelivery(options = {}) {
       });
       res.end(req.method === 'HEAD' ? undefined : bytes);
     } catch (e) {
+      //异常处理
       const status = e.status ?? (e.code === 'ENOENT' ? 404 : 500);
       if (status === 500) console.error('delivery_request_failed', e);
       send(res, status, { message: status === 500 ? '服务暂时不可用，请稍后重试' : e.message });
     }
   });
   return {
-    server,
-    db,
-    mode,
-    port,
-    host,
-    progress,
+    server,//HTTP服务
+    db,//数据库
+    mode,//运行模式
+    port,//端口
+    host,//监听地址
+    progress,//打卡进度
     close: () => new Promise(resolveClose => server.close(() => { db.close(); resolveClose(); }))
   };
 }
